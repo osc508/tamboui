@@ -22,6 +22,7 @@ import dev.tamboui.style.PropertyRegistry;
 import dev.tamboui.style.StringConverter;
 import dev.tamboui.style.Style;
 import dev.tamboui.terminal.Frame;
+import dev.tamboui.toolkit.accessibility.AccessibleNode;
 import dev.tamboui.toolkit.element.ChildPosition;
 import dev.tamboui.toolkit.element.RenderContext;
 import dev.tamboui.toolkit.element.Size;
@@ -42,6 +43,9 @@ import dev.tamboui.widgets.common.SizedWidget;
 import dev.tamboui.widgets.list.ListState;
 import dev.tamboui.widgets.list.ListWidget;
 import dev.tamboui.widgets.list.ScrollMode;
+
+import io.github.osc508.Element;
+import io.github.osc508.Role;
 
 /**
  * A scrollable container that displays a list of selectable items.
@@ -135,6 +139,7 @@ public final class ListElement<T> extends StyledElement<ListElement<T>> {
     // Cached values from last render for event handling
     private int lastItemCount;
     private int lastViewportHeight;
+    private List<StyledElement<?>> lastItems = Collections.emptyList();
 
     /** Creates an empty list element. */
     public ListElement() {
@@ -614,6 +619,7 @@ public final class ListElement<T> extends StyledElement<ListElement<T>> {
 
         int totalItems = effectiveItems.size();
         this.lastItemCount = totalItems;
+        this.lastItems = effectiveItems;
 
         if (totalItems == 0) {
             if (title != null || borderType != null) {
@@ -895,5 +901,37 @@ public final class ListElement<T> extends StyledElement<ListElement<T>> {
         }
 
         return EventResult.UNHANDLED;
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // Accessibility
+    // ═══════════════════════════════════════════════════════════════
+
+    @Override
+    public void describe(AccessibleNode node) {
+        // Without anything that shows the selection, there is none for the user
+        boolean selectable = !stickyScroll && !("".equals(highlightSymbol) && Style.EMPTY.equals(highlightStyle));
+        node.describe(selectable ? Role.LISTBOX : Role.LIST).label(title);
+        Integer selected = listState.selected();
+        for (int i = 0; i < lastItems.size(); i++) {
+            AccessibleNode item = node.child(lastItems.get(i));
+            if (item == null) {
+                continue; // scrolled out of view
+            }
+            boolean isSelected = selected != null && selected == i;
+            String label = item.text();
+            if (label.isEmpty() && !isSelected) {
+                continue; // blank, or only its border is in view
+            }
+            int index = i;
+            Element option = node.part(selectable ? Role.OPTION : Role.LIST_ITEM, "item" + i, item.area())
+                    .label(label)
+                    .pos(i + 1)
+                    .size(lastItems.size());
+            if (selectable) {
+                option.selected(isSelected);
+                node.onSelect(option, () -> listState.select(index));
+            }
+        }
     }
 }

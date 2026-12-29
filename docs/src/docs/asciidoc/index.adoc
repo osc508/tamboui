@@ -109,6 +109,7 @@ These work at any API level:
 * link:forms.html[Forms] - Form abstractions with validation
 * link:bindings.html[Bindings and Actions] - Input handling and @OnAction
 * link:mvc-architecture.html[Application Structure] - MVC patterns
+* link:accessibility.html[Accessibility] - Screen readers and other assistive technology
 
 == Testing & Debugging
 

@@ -18,6 +18,7 @@ import dev.tamboui.style.Style;
 import dev.tamboui.terminal.Frame;
 import dev.tamboui.text.CharWidth;
 import dev.tamboui.text.Span;
+import dev.tamboui.toolkit.accessibility.AccessibleNode;
 import dev.tamboui.toolkit.element.RenderContext;
 import dev.tamboui.toolkit.element.Size;
 import dev.tamboui.toolkit.element.StyledElement;
@@ -27,6 +28,10 @@ import dev.tamboui.widgets.block.Borders;
 import dev.tamboui.widgets.block.Title;
 import dev.tamboui.widgets.tabs.Tabs;
 import dev.tamboui.widgets.tabs.TabsState;
+
+import io.github.osc508.ActionName;
+import io.github.osc508.Element;
+import io.github.osc508.Role;
 
 /**
  * A DSL wrapper for the Tabs widget.
@@ -45,6 +50,7 @@ public final class TabsElement extends StyledElement<TabsElement> {
 
     private final List<String> titles = new ArrayList<>();
     private TabsState state;
+    private boolean selectionFixed = true;
     private Style highlightStyle;  // null means "use CSS or default"
     private String divider = " | ";
     private String paddingLeft = "";
@@ -118,6 +124,7 @@ public final class TabsElement extends StyledElement<TabsElement> {
      */
     public TabsElement state(TabsState state) {
         this.state = state;
+        this.selectionFixed = false;
         return this;
     }
 
@@ -129,6 +136,7 @@ public final class TabsElement extends StyledElement<TabsElement> {
      */
     public TabsElement selected(int index) {
         this.state = new TabsState(index);
+        this.selectionFixed = true;
         return this;
     }
 
@@ -302,5 +310,27 @@ public final class TabsElement extends StyledElement<TabsElement> {
         Tabs widget = builder.build();
         TabsState effectiveState = state != null ? state : new TabsState(0);
         frame.renderStatefulWidget(widget, area, effectiveState);
+    }
+
+    @Override
+    public void describe(AccessibleNode node) {
+        node.describe(Role.TAB_LIST).label(title);
+        Integer selected = state != null ? state.selected() : Integer.valueOf(0);
+        int inset = title != null || borderType != null ? 1 : 0;
+        int x = node.area().x() + inset;
+        for (int i = 0; i < titles.size(); i++) {
+            int index = i;
+            int width = CharWidth.of(paddingLeft) + CharWidth.of(titles.get(i)) + CharWidth.of(paddingRight);
+            Element tab = node.part(Role.TAB, "tab" + i, new Rect(x, node.area().y() + inset, width, 1))
+                    .label(titles.get(i).trim())
+                    .selected(selected != null && selected == i)
+                    .pos(i + 1)
+                    .size(titles.size());
+            if (!selectionFixed) {
+                // Otherwise only the application knows how to switch
+                node.onAction(tab, ActionName.CLICK, request -> state.select(index));
+            }
+            x += width + CharWidth.of(divider);
+        }
     }
 }

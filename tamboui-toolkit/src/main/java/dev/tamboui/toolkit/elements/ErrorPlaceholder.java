@@ -12,12 +12,15 @@ import dev.tamboui.style.Tags;
 import dev.tamboui.terminal.Frame;
 import dev.tamboui.text.Line;
 import dev.tamboui.text.Span;
+import dev.tamboui.toolkit.accessibility.AccessibleNode;
 import dev.tamboui.toolkit.element.Element;
 import dev.tamboui.toolkit.element.RenderContext;
 import dev.tamboui.toolkit.element.Size;
 import dev.tamboui.widgets.block.Block;
 import dev.tamboui.widgets.block.BorderType;
 import dev.tamboui.widgets.block.Borders;
+
+import io.github.osc508.Role;
 
 /**
  * An element that displays an error placeholder when another element fails to render.
@@ -144,5 +147,11 @@ public final class ErrorPlaceholder implements Element {
      */
     public String elementId() {
         return elementId;
+    }
+
+    @Override
+    public void describe(AccessibleNode node) {
+        String message = cause.getMessage() != null ? cause.getMessage() : cause.getClass().getSimpleName();
+        node.describe(Role.ALERT).value((elementId != null ? "Error in " + elementId + ": " : "Error: ") + message);
     }
 }

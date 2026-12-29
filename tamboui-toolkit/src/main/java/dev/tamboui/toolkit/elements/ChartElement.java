@@ -14,6 +14,7 @@ import java.util.Map;
 import dev.tamboui.layout.Rect;
 import dev.tamboui.style.Color;
 import dev.tamboui.terminal.Frame;
+import dev.tamboui.toolkit.accessibility.AccessibleNode;
 import dev.tamboui.toolkit.element.RenderContext;
 import dev.tamboui.toolkit.element.Size;
 import dev.tamboui.toolkit.element.StyledElement;
@@ -25,6 +26,8 @@ import dev.tamboui.widgets.chart.Axis;
 import dev.tamboui.widgets.chart.Chart;
 import dev.tamboui.widgets.chart.Dataset;
 import dev.tamboui.widgets.chart.LegendPosition;
+
+import io.github.osc508.Role;
 
 /**
  * A DSL wrapper for the Chart widget.
@@ -233,5 +236,15 @@ public final class ChartElement extends StyledElement<ChartElement> {
         }
 
         frame.renderWidget(builder.build(), area);
+    }
+
+    @Override
+    public void describe(AccessibleNode node) {
+        // The drawing can't be read as text, but its title can
+        if (title != null) {
+            node.describe(Role.IMAGE).label(title);
+        } else {
+            node.hide();
+        }
     }
 }

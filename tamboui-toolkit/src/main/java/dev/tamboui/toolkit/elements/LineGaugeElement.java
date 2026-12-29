@@ -12,10 +12,12 @@ import dev.tamboui.layout.Rect;
 import dev.tamboui.style.Color;
 import dev.tamboui.style.Style;
 import dev.tamboui.terminal.Frame;
+import dev.tamboui.toolkit.accessibility.AccessibleNode;
 import dev.tamboui.toolkit.element.RenderContext;
 import dev.tamboui.toolkit.element.Size;
 import dev.tamboui.toolkit.element.StyledElement;
 import dev.tamboui.widgets.gauge.LineGauge;
+
 
 /**
  * A DSL wrapper for the LineGauge widget.
@@ -222,5 +224,10 @@ public final class LineGaugeElement extends StyledElement<LineGaugeElement> {
         }
 
         frame.renderWidget(builder.build(), area);
+    }
+
+    @Override
+    public void describe(AccessibleNode node) {
+        GaugeElement.describe(node, null, label, ratio);
     }
 }

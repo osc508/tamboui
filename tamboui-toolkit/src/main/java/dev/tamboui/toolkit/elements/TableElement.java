@@ -17,6 +17,7 @@ import dev.tamboui.layout.Rect;
 import dev.tamboui.style.Color;
 import dev.tamboui.style.Style;
 import dev.tamboui.terminal.Frame;
+import dev.tamboui.toolkit.accessibility.AccessibleNode;
 import dev.tamboui.toolkit.element.RenderContext;
 import dev.tamboui.toolkit.element.Size;
 import dev.tamboui.toolkit.element.StyledElement;
@@ -28,6 +29,9 @@ import dev.tamboui.widgets.table.Cell;
 import dev.tamboui.widgets.table.Row;
 import dev.tamboui.widgets.table.Table;
 import dev.tamboui.widgets.table.TableState;
+
+import io.github.osc508.Element;
+import io.github.osc508.Role;
 
 /**
  * A DSL wrapper for the Table widget.
@@ -422,5 +426,64 @@ public final class TableElement extends StyledElement<TableElement> {
         Table widget = builder.build();
         TableState effectiveState = state != null ? state : new TableState();
         frame.renderStatefulWidget(widget, area, effectiveState);
+    }
+
+    @Override
+    public void describe(AccessibleNode node) {
+        boolean selectable = state != null && state.selected() != null;
+        int cols = 0;
+        for (Row row : rows) {
+            cols = Math.max(cols, row.cells().size());
+        }
+        int headerRows = header != null ? 1 : 0;
+        node.describe(selectable ? Role.GRID : Role.TABLE).label(title)
+                .rows(headerRows + rows.size() + (footer != null ? 1 : 0)).cols(cols);
+
+        int inset = title != null || borderType != null ? 1 : 0;
+        Rect inner = new Rect(node.area().x() + inset, node.area().y() + inset,
+                Math.max(0, node.area().width() - 2 * inset), Math.max(0, node.area().height() - 2 * inset));
+        int y = inner.y();
+        if (header != null) {
+            describeRow(node, "header", header, Role.COLUMN_HEADER, 0, new Rect(inner.x(), y, inner.width(), header.height()));
+            y += header.totalHeight();
+        }
+
+        // The same rows as the widget shows
+        int bottom = inner.bottom() - (footer != null ? footer.totalHeight() : 0);
+        int offset = state != null ? state.offset() : 0;
+        int top = 0;
+        for (int i = 0; i < rows.size() && y < bottom; i++) {
+            Row row = rows.get(i);
+            top += row.totalHeight();
+            if (top <= offset) {
+                continue;
+            }
+            int index = i;
+            Element element = describeRow(node, "row" + i, row, selectable ? Role.GRID_CELL : Role.CELL, headerRows + i,
+                    new Rect(inner.x(), y, inner.width(), Math.min(row.height(), bottom - y)));
+            if (selectable) {
+                element.selected(state.selected() == i);
+                node.onSelect(element, () -> state.select(index));
+            }
+            y += row.totalHeight();
+        }
+        if (footer != null) {
+            describeRow(node, "footer", footer, Role.CELL, headerRows + rows.size(),
+                    new Rect(inner.x(), bottom, inner.width(), footer.height()));
+        }
+    }
+
+    private static Element describeRow(AccessibleNode node, String key, Row row, Role cellRole, int index, Rect area) {
+        List<Element> cells = new ArrayList<>();
+        List<String> texts = new ArrayList<>();
+        for (int col = 0; col < row.cells().size(); col++) {
+            Cell cell = row.cells().get(col);
+            String text = cell != null ? cell.content().rawContent().replace('\n', ' ').trim() : "";
+            if (!text.isEmpty()) {
+                texts.add(text);
+            }
+            cells.add(new Element(cellRole, node.partKey(key + "/" + col)).label(text).row(index).col(col));
+        }
+        return node.part(Role.ROW, key, area).label(String.join(", ", texts)).row(index).children(cells);
     }
 }

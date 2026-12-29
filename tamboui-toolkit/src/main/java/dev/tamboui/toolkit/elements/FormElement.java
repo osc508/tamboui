@@ -19,6 +19,7 @@ import dev.tamboui.layout.Rect;
 import dev.tamboui.style.Color;
 import dev.tamboui.style.Style;
 import dev.tamboui.terminal.Frame;
+import dev.tamboui.toolkit.accessibility.AccessibleNode;
 import dev.tamboui.toolkit.element.RenderContext;
 import dev.tamboui.toolkit.element.Size;
 import dev.tamboui.toolkit.element.StyledElement;
@@ -116,6 +117,9 @@ public final class FormElement extends StyledElement<FormElement> {
 
     // Current group being built
     private String currentGroup = null;
+
+    // Fields of the last render by group, for assistive technology
+    private final Map<String, List<FormFieldElement>> renderedGroups = new LinkedHashMap<>();
 
     /**
      * Creates a new form element with the given state.
@@ -559,6 +563,8 @@ public final class FormElement extends StyledElement<FormElement> {
         // Build list of elements to render
         List<RenderItem> items = buildRenderItems(effectiveGroupTitleStyle);
 
+        renderedGroups.clear();
+
         // Calculate heights and render
         int y = area.y();
         for (RenderItem item : items) {
@@ -609,6 +615,14 @@ public final class FormElement extends StyledElement<FormElement> {
 
         // Render the field element
         field.render(frame, area, context);
+        if (config.group != null) {
+            renderedGroups.computeIfAbsent(config.group, group -> new ArrayList<>()).add(field);
+        }
+    }
+
+    @Override
+    public void describe(AccessibleNode node) {
+        renderedGroups.forEach(node::group);
     }
 
     private FormFieldElement createFormFieldElement(FieldConfig config) {

@@ -13,6 +13,7 @@ module dev.tamboui.tui {
     requires transitive dev.tamboui.annotations;
     requires transitive dev.tamboui.core;
     requires transitive dev.tamboui.widgets;
+    requires transitive io.github.osc508;
 
     exports dev.tamboui.tui;
     exports dev.tamboui.tui.bindings;

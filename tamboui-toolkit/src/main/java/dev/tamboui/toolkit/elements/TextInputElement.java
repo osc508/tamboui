@@ -12,6 +12,7 @@ import dev.tamboui.layout.Rect;
 import dev.tamboui.style.Color;
 import dev.tamboui.style.Style;
 import dev.tamboui.terminal.Frame;
+import dev.tamboui.toolkit.accessibility.AccessibleNode;
 import dev.tamboui.toolkit.element.RenderContext;
 import dev.tamboui.toolkit.element.Size;
 import dev.tamboui.toolkit.element.StyledElement;
@@ -26,6 +27,8 @@ import dev.tamboui.widgets.input.TextInput;
 import dev.tamboui.widgets.input.TextInputState;
 
 import static dev.tamboui.toolkit.Toolkit.handleTextInputKey;
+
+import io.github.osc508.Role;
 
 /**
  * A DSL wrapper for the TextInput widget.
@@ -381,5 +384,12 @@ public final class TextInputElement extends StyledElement<TextInputElement> {
         } else {
             frame.renderStatefulWidget(widget, area, state);
         }
+    }
+
+    @Override
+    public void describe(AccessibleNode node) {
+        TextFields.describe(node, Role.TEXTBOX, state, () -> { })
+                .label(title)
+                .placeholder(placeholder.isEmpty() ? null : placeholder);
     }
 }

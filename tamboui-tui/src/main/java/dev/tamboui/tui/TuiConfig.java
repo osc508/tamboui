@@ -53,6 +53,7 @@ public final class TuiConfig {
     private final ScheduledExecutorService scheduler;
     private final ClassLoader backendClassLoader;
     private final KeyboardProtocol keyboardProtocol;
+    private final boolean accessibility;
 
     /**
      * Creates a new TUI configuration with the specified options.
@@ -193,6 +194,33 @@ public final class TuiConfig {
             ClassLoader backendClassLoader,
             KeyboardProtocol keyboardProtocol
     ) {
+        this(rawMode, alternateScreen, hideCursor, mouseCapture, mouseMotion, bracketedPaste, pollTimeout, tickRate,
+                resizeGracePeriod, shutdownHook, bindings, errorHandler, errorOutput, fpsOverlayEnabled,
+                postRenderProcessors, backend, scheduler, backendClassLoader, keyboardProtocol, true);
+    }
+
+    private TuiConfig(
+            boolean rawMode,
+            boolean alternateScreen,
+            boolean hideCursor,
+            boolean mouseCapture,
+            boolean mouseMotion,
+            boolean bracketedPaste,
+            Duration pollTimeout,
+            Duration tickRate,
+            Duration resizeGracePeriod,
+            boolean shutdownHook,
+            Bindings bindings,
+            RenderErrorHandler errorHandler,
+            PrintStream errorOutput,
+            boolean fpsOverlayEnabled,
+            List<PostRenderProcessor> postRenderProcessors,
+            Backend backend,
+            ScheduledExecutorService scheduler,
+            ClassLoader backendClassLoader,
+            KeyboardProtocol keyboardProtocol,
+            boolean accessibility
+    ) {
         this.rawMode = rawMode;
         this.alternateScreen = alternateScreen;
         this.hideCursor = hideCursor;
@@ -214,6 +242,7 @@ public final class TuiConfig {
         this.scheduler = scheduler;
         this.backendClassLoader = backendClassLoader;
         this.keyboardProtocol = keyboardProtocol != null ? keyboardProtocol : KeyboardProtocol.AUTO;
+        this.accessibility = accessibility;
     }
 
     /**
@@ -477,6 +506,15 @@ public final class TuiConfig {
     }
 
     /**
+     * Returns whether the application is described to assistive technology.
+     *
+     * @return true if it is
+     */
+    public boolean accessibility() {
+        return accessibility;
+    }
+
+    /**
      * Returns a builder pre-populated with this config's values.
      * <p>
      * This is useful for creating a modified copy of an existing config.
@@ -504,6 +542,7 @@ public final class TuiConfig {
         b.scheduler = scheduler;
         b.backendClassLoader = backendClassLoader;
         b.keyboardProtocol = keyboardProtocol;
+        b.accessibility = accessibility;
         return b;
     }
 
@@ -528,7 +567,8 @@ public final class TuiConfig {
                 && bindings.equals(that.bindings)
                 && fpsOverlayEnabled == that.fpsOverlayEnabled
                 && Objects.equals(backend, that.backend)
-                && keyboardProtocol == that.keyboardProtocol;
+                && keyboardProtocol == that.keyboardProtocol
+                && accessibility == that.accessibility;
     }
 
     @Override
@@ -546,13 +586,14 @@ public final class TuiConfig {
         result = 31 * result + Boolean.hashCode(fpsOverlayEnabled);
         result = 31 * result + Objects.hashCode(backend);
         result = 31 * result + keyboardProtocol.hashCode();
+        result = 31 * result + Boolean.hashCode(accessibility);
         return result;
     }
 
     @Override
     public String toString() {
         return String.format(
-                "TuiConfig[rawMode=%s, alternateScreen=%s, hideCursor=%s, mouseCapture=%s, mouseMotion=%s, pollTimeout=%s, tickRate=%s, resizeGracePeriod=%s, shutdownHook=%s, bindings=%s, fpsOverlayEnabled=%s, keyboardProtocol=%s]",
+                "TuiConfig[rawMode=%s, alternateScreen=%s, hideCursor=%s, mouseCapture=%s, mouseMotion=%s, pollTimeout=%s, tickRate=%s, resizeGracePeriod=%s, shutdownHook=%s, bindings=%s, fpsOverlayEnabled=%s, keyboardProtocol=%s, accessibility=%s]",
                 rawMode,
                 alternateScreen,
                 hideCursor,
@@ -564,7 +605,8 @@ public final class TuiConfig {
                 shutdownHook,
                 bindings,
                 fpsOverlayEnabled,
-                keyboardProtocol
+                keyboardProtocol,
+                accessibility
         );
     }
 
@@ -591,6 +633,7 @@ public final class TuiConfig {
         private ScheduledExecutorService scheduler;
         private ClassLoader backendClassLoader;
         private KeyboardProtocol keyboardProtocol = KeyboardProtocol.AUTO;
+        private boolean accessibility = true;
 
         private Builder() {
         }
@@ -872,6 +915,19 @@ public final class TuiConfig {
         }
 
         /**
+         * Sets whether the application is described to assistive technology, such as screen readers, in
+         * terminals that support it. It is by default.
+         *
+         * @param accessibility false to never ask the terminal for its support
+         * @return this builder
+         * @see Accessibility
+         */
+        public Builder accessibility(boolean accessibility) {
+            this.accessibility = accessibility;
+            return this;
+        }
+
+        /**
          * Builds the configuration.
          *
          * @return the constructed TuiConfig
@@ -896,7 +952,8 @@ public final class TuiConfig {
                     backend,
                     scheduler,
                     backendClassLoader,
-                    keyboardProtocol
+                    keyboardProtocol,
+                    accessibility
             );
         }
     }

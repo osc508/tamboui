@@ -19,6 +19,7 @@ import dev.tamboui.text.CharWidth;
 import dev.tamboui.text.Line;
 import dev.tamboui.text.Span;
 import dev.tamboui.text.Text;
+import dev.tamboui.toolkit.accessibility.AccessibleNode;
 import dev.tamboui.toolkit.element.RenderContext;
 import dev.tamboui.toolkit.element.Size;
 import dev.tamboui.toolkit.element.StyledElement;
@@ -310,4 +311,9 @@ public final class TextElement extends StyledElement<TextElement> {
         frame.renderWidget(paragraph, area);
     }
 
+    @Override
+    public void describe(AccessibleNode node) {
+        // The whole text, even if only a part of it fits
+        node.text(content);
+    }
 }

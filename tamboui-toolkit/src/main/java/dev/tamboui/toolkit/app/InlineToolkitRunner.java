@@ -12,10 +12,12 @@ import java.util.function.Supplier;
 
 import dev.tamboui.buffer.Buffer;
 import dev.tamboui.css.engine.StyleEngine;
+import dev.tamboui.layout.Position;
 import dev.tamboui.layout.Rect;
 import dev.tamboui.terminal.Backend;
 import dev.tamboui.terminal.Frame;
 import dev.tamboui.text.Text;
+import dev.tamboui.toolkit.accessibility.AccessibilityTreeBuilder;
 import dev.tamboui.toolkit.element.DefaultRenderContext;
 import dev.tamboui.toolkit.element.Element;
 import dev.tamboui.toolkit.element.ElementRegistry;
@@ -24,12 +26,15 @@ import dev.tamboui.toolkit.element.Size;
 import dev.tamboui.toolkit.event.EventResult;
 import dev.tamboui.toolkit.event.EventRouter;
 import dev.tamboui.toolkit.focus.FocusManager;
+import dev.tamboui.tui.Accessibility;
 import dev.tamboui.tui.InlineTuiConfig;
 import dev.tamboui.tui.InlineTuiRunner;
 import dev.tamboui.tui.bindings.Bindings;
 import dev.tamboui.tui.event.Event;
 import dev.tamboui.tui.event.KeyEvent;
 import dev.tamboui.tui.event.TickEvent;
+
+import io.github.osc508.Region;
 
 /**
  * Element-based inline runner - no manual rendering.
@@ -68,6 +73,9 @@ public final class InlineToolkitRunner implements AutoCloseable {
     private final EventRouter eventRouter;
     private final ElementRegistry elementRegistry;
     private final DefaultRenderContext renderContext;
+    private final AccessibilityTreeBuilder accessibilityTree;
+    private int contentHeight;
+    private Integer cursorRow;
 
     private InlineToolkitRunner(InlineTuiRunner tuiRunner, Bindings bindings) {
         this.tuiRunner = tuiRunner;
@@ -76,6 +84,12 @@ public final class InlineToolkitRunner implements AutoCloseable {
         this.eventRouter = new EventRouter(focusManager, elementRegistry);
         this.renderContext = new DefaultRenderContext(focusManager, eventRouter);
         this.renderContext.setBindings(bindings);
+        this.contentHeight = tuiRunner.height();
+        this.accessibilityTree = new AccessibilityTreeBuilder(focusManager, eventRouter);
+        tuiRunner.accessibility()
+                .source(() -> accessibilityTree.build(accessibility().name(), bindings)
+                        .region(new Region(contentHeight, cursorRow)))
+                .onAction(accessibilityTree::perform);
     }
 
     /**
@@ -166,12 +180,15 @@ public final class InlineToolkitRunner implements AutoCloseable {
                     int preferredHeight = size.heightOr(0);
                     if (preferredHeight > 0) {
                         tuiRunner.setContentHeight(preferredHeight);
+                        contentHeight = preferredHeight;
                     }
                 }
 
                 // Render the element tree and register root for events
+                accessibilityTree.begin(Rect.of(frame.area().width(), contentHeight));
+                renderContext.setAccessibility(accessibility().isWanted() ? accessibilityTree : null);
                 if (root != null) {
-                    root.render(frame, frame.area(), renderContext);
+                    renderContext.renderDescribed(root, frame, frame.area());
                     renderContext.registerElement(root, frame.area());
                 }
 
@@ -183,6 +200,9 @@ public final class InlineToolkitRunner implements AutoCloseable {
                         focusManager.setFocus(focusOrder.get(0));
                     }
                 }
+
+                // The display leaves the cursor on its first row if nothing has a cursor
+                cursorRow = frame.cursorPosition().map(Position::y).orElse(0);
             }
         );
     }
@@ -242,6 +262,15 @@ public final class InlineToolkitRunner implements AutoCloseable {
      */
     public void println(Text text) {
         tuiRunner.println(text);
+    }
+
+    /**
+     * Returns what describes the application to assistive technology, to set its name or to announce something.
+     *
+     * @return the accessibility support of this runner
+     */
+    public Accessibility accessibility() {
+        return tuiRunner.accessibility();
     }
 
     /**

@@ -7,6 +7,7 @@ package dev.tamboui.toolkit.element;
 import dev.tamboui.layout.Constraint;
 import dev.tamboui.layout.Rect;
 import dev.tamboui.terminal.Frame;
+import dev.tamboui.toolkit.accessibility.AccessibleNode;
 import dev.tamboui.toolkit.event.EventResult;
 import dev.tamboui.toolkit.event.KeyEventHandler;
 import dev.tamboui.toolkit.event.MouseEventHandler;
@@ -167,5 +168,18 @@ public interface Element {
      */
     default Rect renderedArea() {
         return null;
+    }
+
+    /**
+     * Describes this element to assistive technology, such as screen readers.
+     * <p>
+     * Called right after the element was rendered, but only while something reads the description. An element
+     * that does not describe itself is left out, and what was rendered in it takes its place. If nothing was
+     * rendered in it, the text that it drew is used, so only elements that are more than text or a layout
+     * need this.
+     *
+     * @param node takes the description
+     */
+    default void describe(AccessibleNode node) {
     }
 }

@@ -28,6 +28,7 @@ import dev.tamboui.style.Style;
 import dev.tamboui.style.StylePropertyResolver;
 import dev.tamboui.terminal.Frame;
 import dev.tamboui.text.Line;
+import dev.tamboui.toolkit.accessibility.AccessibleNode;
 import dev.tamboui.toolkit.element.ContainerElement;
 import dev.tamboui.toolkit.element.Element;
 import dev.tamboui.toolkit.element.RenderContext;
@@ -37,6 +38,8 @@ import dev.tamboui.widgets.block.BorderSet;
 import dev.tamboui.widgets.block.BorderType;
 import dev.tamboui.widgets.block.Borders;
 import dev.tamboui.widgets.block.Title;
+
+import io.github.osc508.Role;
 
 /**
  * A container element with borders and title.
@@ -828,4 +831,13 @@ public final class Panel extends ContainerElement<Panel> {
         );
     }
 
+    @Override
+    public void describe(AccessibleNode node) {
+        if (title != null && !title.rawContent().trim().isEmpty()) {
+            node.describe(Role.GROUP).label(title.rawContent().trim());
+        }
+        if (bottomTitle != null) {
+            node.trailingText("bottom-title", bottomTitle.rawContent());
+        }
+    }
 }

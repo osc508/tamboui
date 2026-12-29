@@ -13,6 +13,7 @@ import dev.tamboui.style.Color;
 import dev.tamboui.style.Style;
 import dev.tamboui.terminal.Frame;
 import dev.tamboui.text.CharWidth;
+import dev.tamboui.toolkit.accessibility.AccessibleNode;
 import dev.tamboui.toolkit.element.RenderContext;
 import dev.tamboui.toolkit.element.Size;
 import dev.tamboui.toolkit.element.StyledElement;
@@ -21,6 +22,9 @@ import dev.tamboui.widgets.block.BorderType;
 import dev.tamboui.widgets.block.Borders;
 import dev.tamboui.widgets.block.Title;
 import dev.tamboui.widgets.gauge.Gauge;
+
+import io.github.osc508.Element;
+import io.github.osc508.Role;
 
 /**
  * A DSL wrapper for the Gauge widget.
@@ -239,5 +243,22 @@ public final class GaugeElement extends StyledElement<GaugeElement> {
         }
 
         frame.renderWidget(builder.build(), area);
+    }
+
+    @Override
+    public void describe(AccessibleNode node) {
+        describe(node, title, label, ratio);
+    }
+
+    static void describe(AccessibleNode node, String title, String label, double ratio) {
+        Element element = node.describe(Role.PROGRESS_BAR).label(title)
+                .num(Math.round(ratio * 100)).min(0).max(100);
+        String text = label != null ? label.trim() : "";
+        if (title == null && text.codePoints().anyMatch(Character::isLetter)) {
+            // Words such as "Downloading:" are what the gauge is for
+            element.label(text.replaceAll("\\s*:$", ""));
+        } else if (!text.isEmpty()) {
+            element.value(text);
+        }
     }
 }

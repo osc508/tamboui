@@ -429,6 +429,24 @@ public final class TreeWidget<T> implements StatefulWidget<TreeState> {
         public int depth() {
             return depth;
         }
+
+        /**
+         * Returns the first row of this entry in the whole tree, as if none of it were scrolled.
+         *
+         * @return the row, from 0
+         */
+        public int top() {
+            return cumulativeTop;
+        }
+
+        /**
+         * Returns how many rows this entry takes up.
+         *
+         * @return the number of rows
+         */
+        public int height() {
+            return height;
+        }
     }
 
     /**

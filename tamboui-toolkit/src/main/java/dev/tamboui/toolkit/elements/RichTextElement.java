@@ -14,6 +14,7 @@ import dev.tamboui.terminal.Frame;
 import dev.tamboui.text.Line;
 import dev.tamboui.text.Span;
 import dev.tamboui.text.Text;
+import dev.tamboui.toolkit.accessibility.AccessibleNode;
 import dev.tamboui.toolkit.element.RenderContext;
 import dev.tamboui.toolkit.element.Size;
 import dev.tamboui.toolkit.element.StyledElement;
@@ -244,5 +245,10 @@ public final class RichTextElement extends StyledElement<RichTextElement> {
 
         Paragraph paragraph = paragraphBuilder.build();
         frame.renderWidget(paragraph, area);
+    }
+
+    @Override
+    public void describe(AccessibleNode node) {
+        node.text(text.rawContent());
     }
 }

@@ -1,0 +1,83 @@
+= Accessibility
+:doctype: book
+:icons: font
+:source-highlighter: highlight.js
+:toc: left
+:toclevels: 3
+
+include::_attributes.adoc[]
+
+A screen reader can only read the characters that a terminal shows. It cannot tell that a row is the
+selected option of a list, or which label belongs to a text field.
+
+{project-name} describes applications to screen readers with https://osc508.github.io[OSC 508], escape
+sequences that send the terminal what is on screen as a tree of elements: their roles, labels, states and
+which one has the focus. The terminal passes the tree on to the operating system's accessibility API.
+
+== What works by itself
+
+Toolkit applications are described without any code. Panels, dialogs, lists, tables, trees, tabs, forms, text
+inputs, text areas and gauges have the matching roles, and screen readers can click, focus and type
+in them. When the terminal does not support OSC 508, or nothing reads the description, none is made or sent.
+
+== Labels
+
+Elements are named by their title, or by the text right before them. When that is not enough, set
+a label yourself:
+
+[source,java]
+----
+include::{snippets-dir}/dev/tamboui/docs/snippets/AccessibilitySnippets.java[tags=label]
+----
+
+What assistive technology is told about an element is changed in the same way: `description`, `value`, `checked`
+and so on.
+
+== Elements made from other elements
+
+When rows and texts make up something else, say what it is with `accessible`:
+
+[source,java]
+----
+include::{snippets-dir}/dev/tamboui/docs/snippets/AccessibilitySnippets.java[tags=roles]
+----
+
+The option that is `selected` has the focus while its list does.
+
+== Your own elements
+
+An `Element` can describe itself by implementing `describe`:
+
+[source,java]
+----
+include::{snippets-dir}/dev/tamboui/docs/snippets/AccessibilitySnippets.java[tags=describe]
+----
+
+Without it, the text that the element has drawn is read from the screen.
+
+== The application
+
+The first thing a screen reader says about an application is its name, which is made from the name of its main class
+unless you set one. Something that is not on screen can be announced:
+
+[source,java]
+----
+include::{snippets-dir}/dev/tamboui/docs/snippets/AccessibilitySnippets.java[tags=runner]
+----
+
+== TuiRunner
+
+Without the toolkit, {project-name} does not know what the widgets mean. Give the runner a source
+that returns the tree after each frame:
+
+[source,java]
+----
+include::{snippets-dir}/dev/tamboui/docs/snippets/AccessibilitySnippets.java[tags=tui-runner]
+----
+
+== Turning it off
+
+[source,java]
+----
+include::{snippets-dir}/dev/tamboui/docs/snippets/AccessibilitySnippets.java[tags=off]
+----

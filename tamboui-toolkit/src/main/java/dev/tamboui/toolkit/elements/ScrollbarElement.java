@@ -8,6 +8,7 @@ import dev.tamboui.layout.Rect;
 import dev.tamboui.style.Color;
 import dev.tamboui.style.Style;
 import dev.tamboui.terminal.Frame;
+import dev.tamboui.toolkit.accessibility.AccessibleNode;
 import dev.tamboui.toolkit.element.RenderContext;
 import dev.tamboui.toolkit.element.Size;
 import dev.tamboui.toolkit.element.StyledElement;
@@ -367,5 +368,10 @@ public final class ScrollbarElement extends StyledElement<ScrollbarElement> {
         Scrollbar widget = builder.build();
         ScrollbarState effectiveState = state != null ? state : new ScrollbarState().contentLength(100);
         frame.renderStatefulWidget(widget, area, effectiveState);
+    }
+
+    @Override
+    public void describe(AccessibleNode node) {
+        node.hide();
     }
 }

@@ -22,6 +22,7 @@ import dev.tamboui.style.Color;
 import dev.tamboui.terminal.Frame;
 import dev.tamboui.text.Line;
 import dev.tamboui.text.Span;
+import dev.tamboui.toolkit.accessibility.AccessibleNode;
 import dev.tamboui.toolkit.element.ContainerElement;
 import dev.tamboui.toolkit.element.Element;
 import dev.tamboui.toolkit.element.RenderContext;
@@ -33,6 +34,8 @@ import dev.tamboui.widgets.block.Block;
 import dev.tamboui.widgets.block.BorderType;
 import dev.tamboui.widgets.block.Borders;
 import dev.tamboui.widgets.block.Title;
+
+import io.github.osc508.Role;
 
 /**
  * A dialog element that auto-centers in its parent area.
@@ -74,6 +77,7 @@ public final class DialogElement extends ContainerElement<DialogElement> {
     private Integer spacing;
     private Runnable onConfirm;
     private Runnable onCancel;
+    private Rect dialogArea;
 
     /**
      * Creates a new dialog element with default settings.
@@ -391,7 +395,7 @@ public final class DialogElement extends ContainerElement<DialogElement> {
         // Center the dialog
         int x = (area.width() - dialogWidth) / 2;
         int y = (area.height() - dialogHeight) / 2;
-        Rect dialogArea = new Rect(area.x() + x, area.y() + y, dialogWidth, dialogHeight);
+        dialogArea = new Rect(area.x() + x, area.y() + y, dialogWidth, dialogHeight);
 
         // Clear the dialog area first
         frame.renderWidget(Clear.INSTANCE, dialogArea);
@@ -530,5 +534,10 @@ public final class DialogElement extends ContainerElement<DialogElement> {
 
         // 2 for borders + children height
         return 2 + childrenHeight;
+    }
+
+    @Override
+    public void describe(AccessibleNode node) {
+        node.describe(Role.DIALOG, dialogArea).label(title);
     }
 }

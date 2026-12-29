@@ -8,6 +8,7 @@ import dev.tamboui.layout.Rect;
 import dev.tamboui.style.StylePropertyResolver;
 import dev.tamboui.terminal.Frame;
 import dev.tamboui.text.CharWidth;
+import dev.tamboui.toolkit.accessibility.AccessibleNode;
 import dev.tamboui.toolkit.element.RenderContext;
 import dev.tamboui.toolkit.element.Size;
 import dev.tamboui.toolkit.element.StyledElement;
@@ -270,5 +271,11 @@ public final class SpinnerElement extends StyledElement<SpinnerElement> {
             max = Math.max(max, CharWidth.of(f));
         }
         return max;
+    }
+
+    @Override
+    public void describe(AccessibleNode node) {
+        // Only the label means anything without the animation
+        node.text(label != null ? label : "");
     }
 }

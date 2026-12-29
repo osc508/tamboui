@@ -16,12 +16,14 @@ import java.util.function.Supplier;
 
 import dev.tamboui.css.engine.StyleEngine;
 import dev.tamboui.style.StyledAreaRegistry;
+import dev.tamboui.toolkit.accessibility.AccessibilityTreeBuilder;
 import dev.tamboui.toolkit.element.DefaultRenderContext;
 import dev.tamboui.toolkit.element.Element;
 import dev.tamboui.toolkit.element.ElementRegistry;
 import dev.tamboui.toolkit.event.EventResult;
 import dev.tamboui.toolkit.event.EventRouter;
 import dev.tamboui.toolkit.focus.FocusManager;
+import dev.tamboui.tui.Accessibility;
 import dev.tamboui.tui.RenderClock;
 import dev.tamboui.tui.TuiConfig;
 import dev.tamboui.tui.TuiRunner;
@@ -80,6 +82,7 @@ public final class ToolkitRunner implements AutoCloseable {
     private final boolean faultTolerant;
     private final List<ToolkitPostRenderProcessor> postRenderProcessors;
     private final RenderClock renderClock = new RenderClock();
+    private final AccessibilityTreeBuilder accessibilityTree;
 
     private ToolkitRunner(TuiRunner tuiRunner,
                           Bindings bindings,
@@ -96,6 +99,10 @@ public final class ToolkitRunner implements AutoCloseable {
         this.renderContext.setFaultTolerant(faultTolerant);
         this.faultTolerant = faultTolerant;
         this.postRenderProcessors = toolkitPostRenderProcessors;
+        this.accessibilityTree = new AccessibilityTreeBuilder(focusManager, eventRouter);
+        tuiRunner.accessibility()
+                .source(() -> accessibilityTree.build(accessibility().name(), bindings))
+                .onAction(accessibilityTree::perform);
     }
 
     private ToolkitRunner(TuiRunner tuiRunner, Bindings bindings) {
@@ -156,8 +163,10 @@ public final class ToolkitRunner implements AutoCloseable {
                 Element root = elementSupplier.get();
 
                 // Render the element tree and register root for events
+                accessibilityTree.begin(frame.area());
+                renderContext.setAccessibility(accessibility().isWanted() ? accessibilityTree : null);
                 if (root != null) {
-                    root.render(frame, frame.area(), renderContext);
+                    renderContext.renderDescribed(root, frame, frame.area());
                     renderContext.registerElement(root, frame.area());
                 }
 
@@ -375,6 +384,15 @@ public final class ToolkitRunner implements AutoCloseable {
      */
     public boolean isRenderThread() {
         return tuiRunner.isRenderThread();
+    }
+
+    /**
+     * Returns what describes the application to assistive technology, to set its name or to announce something.
+     *
+     * @return the accessibility support of this runner
+     */
+    public Accessibility accessibility() {
+        return tuiRunner.accessibility();
     }
 
     /**

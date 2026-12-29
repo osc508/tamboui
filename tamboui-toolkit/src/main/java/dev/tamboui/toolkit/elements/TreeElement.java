@@ -7,6 +7,7 @@ package dev.tamboui.toolkit.elements;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +26,7 @@ import dev.tamboui.style.PropertyRegistry;
 import dev.tamboui.style.StringConverter;
 import dev.tamboui.style.Style;
 import dev.tamboui.terminal.Frame;
+import dev.tamboui.toolkit.accessibility.AccessibleNode;
 import dev.tamboui.toolkit.element.RenderContext;
 import dev.tamboui.toolkit.element.Size;
 import dev.tamboui.toolkit.element.StyledElement;
@@ -44,6 +46,10 @@ import dev.tamboui.widgets.tree.GuideStyle;
 import dev.tamboui.widgets.tree.TreeNode;
 import dev.tamboui.widgets.tree.TreeState;
 import dev.tamboui.widgets.tree.TreeWidget;
+
+import io.github.osc508.ActionName;
+import io.github.osc508.Element;
+import io.github.osc508.Role;
 
 /**
  * A scrollable, keyboard-navigable hierarchical tree view.
@@ -172,7 +178,9 @@ public final class TreeElement<T> extends StyledElement<TreeElement<T>> {
 
     // Cached flat entries from last render (for navigation)
     private List<TreeWidget.FlatEntry<TreeNode<T>>> lastFlatEntries = Collections.emptyList();
+    private Rect lastTreeArea = Rect.ZERO;
     private int lastViewportHeight;
+    private final Map<TreeNode<T>, StyledElement<?>> lastElements = new IdentityHashMap<>();
 
     /**
      * Creates an empty tree element.
@@ -596,6 +604,8 @@ public final class TreeElement<T> extends StyledElement<TreeElement<T>> {
         }
 
         this.lastViewportHeight = treeArea.height();
+        this.lastTreeArea = treeArea;
+        this.lastElements.clear();
 
         CssStyleResolver cssResolver = context.resolveStyle(this).orElse(CssStyleResolver.empty());
         TreeWidget<TreeNode<T>> widget = buildTreeWidget(frame, treeArea, context, cssResolver);
@@ -693,6 +703,7 @@ public final class TreeElement<T> extends StyledElement<TreeElement<T>> {
             return SizedWidget.of(createLabelWidget(node, context));
         }
 
+        lastElements.put(node, element);
         int availableWidth = treeArea.width();
         Size size = element.preferredSize(availableWidth, -1, context);
         int preferredWidth = size.widthOr(0);
@@ -847,5 +858,59 @@ public final class TreeElement<T> extends StyledElement<TreeElement<T>> {
         }
 
         return EventResult.UNHANDLED;
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // Accessibility
+    // ═══════════════════════════════════════════════════════════════
+
+    @Override
+    public void describe(AccessibleNode node) {
+        node.describe(Role.TREE).label(title);
+        for (int i = 0; i < lastFlatEntries.size(); i++) {
+            TreeWidget.FlatEntry<TreeNode<T>> entry = lastFlatEntries.get(i);
+            int top = entry.top() - treeState.offset();
+            if (top + entry.height() <= 0) {
+                continue;
+            }
+            if (top >= lastTreeArea.height()) {
+                break;
+            }
+            int index = i;
+            TreeNode<T> treeNode = entry.node();
+            List<TreeNode<T>> siblings = entry.parent() != null ? entry.parent().children() : roots;
+            Rect area = new Rect(lastTreeArea.x(), lastTreeArea.y() + top, lastTreeArea.width(), entry.height());
+            StyledElement<?> rendered = lastElements.get(treeNode);
+            AccessibleNode renderedNode = rendered != null ? node.child(rendered) : null;
+            String label = renderedNode != null ? renderedNode.text() : treeNode.label();
+            Element item = node.part(Role.TREE_ITEM, pathOf(treeNode, i), area.intersection(lastTreeArea))
+                    .label(label)
+                    .level(entry.depth() + 1)
+                    .pos(siblings.indexOf(treeNode) + 1)
+                    .size(siblings.size())
+                    .selected(i == treeState.selected());
+            node.onSelect(item, () -> treeState.select(index));
+            if (!treeNode.isLeaf()) {
+                item.expanded(treeNode.isExpanded());
+                node.onAction(item, treeNode.isExpanded() ? ActionName.COLLAPSE : ActionName.EXPAND,
+                        request -> treeNode.expanded(!treeNode.isExpanded()));
+            }
+        }
+    }
+
+    /** The place of a node in the tree, which stays the same when others are expanded or collapsed. */
+    private String pathOf(TreeNode<T> node, int index) {
+        StringBuilder path = new StringBuilder();
+        int i = index;
+        TreeNode<T> current = node;
+        while (current != null) {
+            TreeNode<T> parent = lastFlatEntries.get(i).parent();
+            path.insert(0, "/" + (parent != null ? parent.children() : roots).indexOf(current));
+            current = parent;
+            while (current != null && lastFlatEntries.get(i).node() != current) {
+                i--;
+            }
+        }
+        return "node" + path;
     }
 }
