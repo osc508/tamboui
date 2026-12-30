@@ -12,6 +12,7 @@ import dev.tamboui.layout.Rect;
 import dev.tamboui.style.Color;
 import dev.tamboui.style.Style;
 import dev.tamboui.terminal.Frame;
+import dev.tamboui.toolkit.accessibility.AccessibleNode;
 import dev.tamboui.toolkit.element.RenderContext;
 import dev.tamboui.toolkit.element.Size;
 import dev.tamboui.toolkit.element.StyledElement;
@@ -37,6 +38,10 @@ import dev.tamboui.widgets.toggle.Toggle;
 import dev.tamboui.widgets.toggle.ToggleState;
 
 import static dev.tamboui.toolkit.Toolkit.handleTextInputKey;
+
+import io.github.osc508.ActionName;
+import io.github.osc508.Element;
+import io.github.osc508.Role;
 
 /**
  * A form field element that pairs a label with an input control.
@@ -990,5 +995,47 @@ public final class FormFieldElement extends StyledElement<FormFieldElement> {
         }
 
         frame.buffer().setString(area.x(), area.y(), error, style);
+    }
+
+    // ==================== Accessibility ====================
+
+    @Override
+    public void describe(AccessibleNode node) {
+        Element element = null;
+        switch (fieldType) {
+            case TEXT:
+            case TEXT_AREA:
+                if (textState != null) {
+                    element = TextFields.describe(node, Role.TEXTBOX, textState, () -> {
+                        if (!validators.isEmpty()) {
+                            validateField();
+                        }
+                    }).placeholder(placeholder.isEmpty() ? null : placeholder).secret(maskChar != null);
+                }
+                break;
+            case CHECKBOX:
+            case TOGGLE:
+                if (booleanState != null) {
+                    element = node.describe(fieldType == FieldType.TOGGLE ? Role.SWITCH : Role.CHECKBOX)
+                            .checked(booleanState.value());
+                    node.onAction(element, ActionName.CLICK, request -> booleanState.toggle());
+                }
+                break;
+            case SELECT:
+                if (selectState != null) {
+                    // The options are not shown, so it is always collapsed
+                    element = node.describe(Role.COMBOBOX).value(selectState.selectedValue()).expanded(false);
+                }
+                break;
+            default:
+                break;
+        }
+        if (element == null) {
+            return;
+        }
+        element.label(label.trim().isEmpty() ? null : label.trim());
+        if (!lastValidation().isValid()) {
+            element.invalid(true).description(lastValidation().errorMessage());
+        }
     }
 }

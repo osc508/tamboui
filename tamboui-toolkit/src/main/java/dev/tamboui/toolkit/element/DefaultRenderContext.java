@@ -23,6 +23,7 @@ import dev.tamboui.layout.Rect;
 import dev.tamboui.style.Color;
 import dev.tamboui.style.Style;
 import dev.tamboui.terminal.Frame;
+import dev.tamboui.toolkit.accessibility.AccessibilityTreeBuilder;
 import dev.tamboui.toolkit.elements.ErrorPlaceholder;
 import dev.tamboui.toolkit.event.EventRouter;
 import dev.tamboui.toolkit.focus.FocusManager;
@@ -55,6 +56,7 @@ public final class DefaultRenderContext implements RenderContext {
     private StyleEngine styleEngine;
     private Bindings bindings = BindingSets.defaults();
     private boolean faultTolerant;
+    private AccessibilityTreeBuilder accessibility;
 
     /**
      * Creates a new render context.
@@ -127,6 +129,15 @@ public final class DefaultRenderContext implements RenderContext {
      */
     public void setFaultTolerant(boolean faultTolerant) {
         this.faultTolerant = faultTolerant;
+    }
+
+    /**
+     * Sets what describes the elements of the next frame to assistive technology.
+     *
+     * @param accessibility the builder that elements are reported to, or null if nothing reads the description
+     */
+    public void setAccessibility(AccessibilityTreeBuilder accessibility) {
+        this.accessibility = accessibility;
     }
 
     /**
@@ -251,7 +262,7 @@ public final class DefaultRenderContext implements RenderContext {
                     frame.pushContextKey(childId);
                 }
                 try {
-                    child.render(frame, area, this);
+                    renderDescribed(child, frame, area);
                     registerElement(child, area);
                     return;
                 } finally {
@@ -263,7 +274,7 @@ public final class DefaultRenderContext implements RenderContext {
                 // Render error placeholder instead of the failed child (no child context key active)
                 ErrorPlaceholder placeholder = ErrorPlaceholder.from(t, childId);
                 try {
-                    placeholder.render(frame, area, this);
+                    renderDescribed(placeholder, frame, area);
                 } catch (Throwable ignored) {
                     // Even the placeholder failed - nothing more we can do
                 }
@@ -276,11 +287,53 @@ public final class DefaultRenderContext implements RenderContext {
             frame.pushContextKey(childId);
         }
         try {
-                child.render(frame, area, this);
+                renderDescribed(child, frame, area);
                 registerElement(child, area);
         } finally {
             if (childId != null) {
                 frame.popContextKey();
+            }
+        }
+    }
+
+    /**
+     * Renders an element, and has it described to assistive technology.
+     * <p>
+     * Internal use only.
+     *
+     * @param element the element to render
+     * @param frame the frame to render to
+     * @param area the area to render within
+     */
+    public void renderDescribed(Element element, Frame frame, Rect area) {
+        if (element instanceof StyledElement) {
+            // It does this itself, because it can also be rendered directly
+            element.render(frame, area, this);
+        } else {
+            describing(element, frame, area, () -> element.render(frame, area, this));
+        }
+    }
+
+    /**
+     * Runs an action that renders an element, and has the element described to assistive technology if
+     * something reads the description.
+     */
+    void describing(Element element, Frame frame, Rect area, Runnable action) {
+        AccessibilityTreeBuilder builder = accessibility;
+        if (builder == null) {
+            action.run();
+            return;
+        }
+        builder.enter(element, area);
+        boolean rendered = false;
+        try {
+            action.run();
+            rendered = true;
+        } finally {
+            if (rendered) {
+                builder.exit(frame.buffer());
+            } else {
+                builder.fail();
             }
         }
     }

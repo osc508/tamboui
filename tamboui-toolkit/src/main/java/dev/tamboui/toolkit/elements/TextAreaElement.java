@@ -15,6 +15,7 @@ import dev.tamboui.style.Overflow;
 import dev.tamboui.style.StandardProperties;
 import dev.tamboui.style.Style;
 import dev.tamboui.terminal.Frame;
+import dev.tamboui.toolkit.accessibility.AccessibleNode;
 import dev.tamboui.toolkit.element.RenderContext;
 import dev.tamboui.toolkit.element.Size;
 import dev.tamboui.toolkit.element.StyledElement;
@@ -32,6 +33,11 @@ import dev.tamboui.widgets.input.TextAreaState;
 import dev.tamboui.widgets.syntax.RegexSyntaxHighlighter;
 import dev.tamboui.widgets.syntax.SyntaxHighlighter;
 import dev.tamboui.widgets.syntax.SyntaxTheme;
+
+import io.github.osc508.ActionName;
+import io.github.osc508.Element;
+import io.github.osc508.Role;
+import io.github.osc508.Selection;
 
 /**
  * A DSL wrapper for the TextArea widget.
@@ -571,5 +577,49 @@ public final class TextAreaElement extends StyledElement<TextAreaElement> {
          * @param newText the new text content
          */
         void onTextChange(String newText);
+    }
+
+    @Override
+    public void describe(AccessibleNode node) {
+        String text = state.text();
+        int cursor = state.cursorCol();
+        for (int row = 0; row < state.cursorRow(); row++) {
+            cursor += state.getLine(row).length() + 1;
+        }
+        Element element = node.describe(Role.TEXTBOX)
+                .label(title)
+                .value(text)
+                .placeholder(placeholder.isEmpty() ? null : placeholder)
+                .multiline(true)
+                .selection(Selection.fromIndexes(text, cursor, cursor));
+        node.onAction(element, ActionName.SET_VALUE, request -> {
+            if (request.value() != null) {
+                state.setText(request.value());
+                if (changeListener != null) {
+                    changeListener.onTextChange(state.text());
+                }
+            }
+        });
+        node.onAction(element, ActionName.SET_SELECTION, request -> {
+            if (request.selection() != null) {
+                moveCursorTo(request.selection().focusIndex(state.text()));
+            }
+        });
+    }
+
+    private void moveCursorTo(int index) {
+        int row = 0;
+        int col = index;
+        while (row < state.lineCount() - 1 && col > state.getLine(row).length()) {
+            col -= state.getLine(row).length() + 1;
+            row++;
+        }
+        state.moveCursorToStart();
+        while (state.cursorRow() < row) {
+            state.moveCursorDown();
+        }
+        while (state.cursorRow() == row && state.cursorCol() < Math.min(col, state.getLine(row).length())) {
+            state.moveCursorRight();
+        }
     }
 }

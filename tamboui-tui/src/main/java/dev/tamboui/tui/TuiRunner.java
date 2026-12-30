@@ -94,6 +94,7 @@ public final class TuiRunner implements AutoCloseable {
     private final AtomicBoolean resizePending;
     private final AtomicReference<Renderer> activeRenderer;
     private final TerminalInputReader inputReader;
+    private final Accessibility accessibility;
     private final DebugOverlay debugOverlay;
     private final List<PostRenderProcessor> postRenderProcessors;
     private volatile RenderError lastError;
@@ -155,7 +156,9 @@ public final class TuiRunner implements AutoCloseable {
         }
 
         // Create and start the input reader thread
-        this.inputReader = new TerminalInputReader(backend, eventQueue, config.bindings(), running, config.pollTimeout());
+        this.accessibility = new Accessibility(backend, config.bindings(), config.rawMode() && config.accessibility());
+        this.inputReader = new TerminalInputReader(backend, eventQueue, config.bindings(), running,
+                config.pollTimeout(), accessibility);
         this.inputReader.start();
 
         // Create debug overlay
@@ -276,6 +279,7 @@ public final class TuiRunner implements AutoCloseable {
             RedrawCoalescer redrawCoalescer = new RedrawCoalescer();
             // Initial draw
             safeRender(wrappedRenderer);
+            accessibility.start(this::redraw);
 
             while (running.get()) {
                 if (inErrorState) {
@@ -330,8 +334,21 @@ public final class TuiRunner implements AutoCloseable {
         RenderThread.checkRenderThread();
         try {
             terminal.draw(renderer::render);
+            accessibility.publish();
         } catch (Throwable t) {
             handleRenderError(t);
+        }
+    }
+
+    /** Draws again what is on screen, for assistive technology that has just started to read it. */
+    private void redraw() {
+        if (!running.get()) {
+            return;
+        }
+        if (inErrorState) {
+            renderErrorDisplay();
+        } else {
+            safeRender(activeRenderer.get());
         }
     }
 
@@ -373,7 +390,9 @@ public final class TuiRunner implements AutoCloseable {
             return;
         }
 
-        if (event instanceof KeyEvent) {
+        if (event instanceof UiRunnable) {
+            accessibility.receive();
+        } else if (event instanceof KeyEvent) {
             KeyEvent keyEvent = (KeyEvent) event;
 
             // All predicates below (isQuit/isCancel/isUp/isDown/isPageUp/isPageDown/isHome)
@@ -466,6 +485,7 @@ public final class TuiRunner implements AutoCloseable {
                     buffer.setLine(inner.left(), inner.top() + i, line);
                 }
             });
+            accessibility.publishError(lastError.message());
         } catch (TamboUIException e) {
             // Failed to render error display - write to error output
             errorOutput.println("Failed to render error display: " + e.getMessage());
@@ -654,6 +674,15 @@ public final class TuiRunner implements AutoCloseable {
     }
 
     /**
+     * Returns what describes the application to assistive technology.
+     *
+     * @return the accessibility support of this runner
+     */
+    public Accessibility accessibility() {
+        return accessibility;
+    }
+
+    /**
      * Sets the terminal window title.
      * <p>
      * The first call saves the current title on the terminal's title stack;
@@ -799,6 +828,8 @@ public final class TuiRunner implements AutoCloseable {
         if (!cleanedUp.compareAndSet(false, true)) {
             return;
         }
+
+        accessibility.close(inputReader);
 
         // Restore terminal state
         try {

@@ -27,6 +27,8 @@ import dev.tamboui.widgets.table.TableState;
 
 import static dev.tamboui.toolkit.Toolkit.*;
 
+import io.github.osc508.Role;
+
 /**
  * Demo application showcasing flex layouts for forms and tables.
  */
@@ -149,7 +151,7 @@ public final class FormTableDemo {
                         tab(0, tab),
                         tab(1, tab),
                         tab(2, tab)
-                ).spacing(1).length(1),
+                ).spacing(1).length(1).accessible(Role.TAB_LIST),
                 row(
                         text(" Tabs: [F1/F2/F3] ").dim(),
                         text(" Focus: [Tab] ").dim(),
@@ -162,9 +164,11 @@ public final class FormTableDemo {
     private static Element tab(int index, int current) {
         String name = TAB_NAMES[index];
         if (index == current) {
-            return text(" " + name + " ").bold().black().bg(Color.CYAN);
+            return text(" " + name + " ").bold().black().bg(Color.CYAN)
+                    .accessible(Role.TAB, description -> description.selected(true));
         }
-        return text(" " + name + " ").dim();
+        return text(" " + name + " ").dim()
+                .accessible(Role.TAB, description -> description.selected(false));
     }
 
     private static Element renderFormLayout() {

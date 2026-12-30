@@ -9,6 +9,7 @@ import dev.tamboui.style.Color;
 import dev.tamboui.style.StylePropertyResolver;
 import dev.tamboui.terminal.Frame;
 import dev.tamboui.text.CharWidth;
+import dev.tamboui.toolkit.accessibility.AccessibleNode;
 import dev.tamboui.toolkit.element.RenderContext;
 import dev.tamboui.toolkit.element.Size;
 import dev.tamboui.toolkit.element.StyledElement;
@@ -251,5 +252,10 @@ public final class WaveTextElement extends StyledElement<WaveTextElement> {
 
         // Render
         frame.renderStatefulWidget(builder.build(), area, state);
+    }
+
+    @Override
+    public void describe(AccessibleNode node) {
+        node.text(text != null ? text : "");
     }
 }

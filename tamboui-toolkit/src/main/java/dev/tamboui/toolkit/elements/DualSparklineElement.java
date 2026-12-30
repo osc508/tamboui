@@ -13,6 +13,7 @@ import dev.tamboui.layout.Rect;
 import dev.tamboui.style.Color;
 import dev.tamboui.style.Style;
 import dev.tamboui.terminal.Frame;
+import dev.tamboui.toolkit.accessibility.AccessibleNode;
 import dev.tamboui.toolkit.element.RenderContext;
 import dev.tamboui.toolkit.element.Size;
 import dev.tamboui.toolkit.element.StyledElement;
@@ -22,6 +23,8 @@ import dev.tamboui.widgets.block.Borders;
 import dev.tamboui.widgets.block.Title;
 import dev.tamboui.widgets.sparkline.DualSparkline;
 import dev.tamboui.widgets.sparkline.Sparkline;
+
+import io.github.osc508.Role;
 
 /**
  * A DSL wrapper for the {@link DualSparkline} widget.
@@ -380,5 +383,15 @@ public final class DualSparklineElement extends StyledElement<DualSparklineEleme
         }
 
         frame.renderWidget(builder.build(), area);
+    }
+
+    @Override
+    public void describe(AccessibleNode node) {
+        // The drawing can't be read as text, but its title can
+        if (title != null) {
+            node.describe(Role.IMAGE).label(title);
+        } else {
+            node.hide();
+        }
     }
 }

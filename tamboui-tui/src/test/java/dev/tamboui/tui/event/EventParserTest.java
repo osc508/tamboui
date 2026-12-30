@@ -20,6 +20,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import dev.tamboui.terminal.TestBackend;
+import dev.tamboui.tui.bindings.BindingSets;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
@@ -1171,6 +1172,60 @@ class EventParserTest {
 
     private static QueueBackend backendFor(String sequence) {
         return new QueueBackend(sequence.codePoints().toArray());
+    }
+
+    @Test
+    @DisplayName("terminal reports are passed on whole and are not key presses")
+    void reportsArePassedOn() throws IOException {
+        List<String> reports = new ArrayList<>();
+        String osc = "\033]508;t=action:node=3:do=click;e30=\033\\";
+        String mode = "\033[?508;2y";
+        String attributes = "\033[?62;4c";
+        QueueBackend backend = new QueueBackend((osc + mode + attributes + "\033]11;rgb:0/0/0\007" + "a\033[A")
+                .codePoints().toArray());
+
+        for (int i = 0; i < 4; i++) {
+            assertThat(EventParser.readEvent(backend, 0, BindingSets.defaults(), reports::add)).isNull();
+        }
+
+        assertThat(reports).containsExactly(osc, mode, attributes, "\033]11;rgb:0/0/0\007");
+        assertThat(((KeyEvent) EventParser.readEvent(backend, 0, BindingSets.defaults(), reports::add)).string())
+                .isEqualTo("a");
+        assertThat(((KeyEvent) EventParser.readEvent(backend, 0, BindingSets.defaults(), reports::add)).code())
+                .isEqualTo(KeyCode.UP);
+    }
+
+    @Test
+    @DisplayName("a report that arrives slowly is still one report")
+    void slowReportIsOneReport() {
+        DelayedBackend backend = new DelayedBackend();
+        List<String> reports = new ArrayList<>();
+        ScheduledExecutorService terminal = Executors.newSingleThreadScheduledExecutor();
+        backend.type("\033]508;t=action:");
+        terminal.schedule(() -> backend.type("node=3:do=click;\033"), 150, TimeUnit.MILLISECONDS);
+        terminal.schedule(() -> backend.type("\\x"), 300, TimeUnit.MILLISECONDS);
+        try {
+            assertTimeoutPreemptively(Duration.ofSeconds(5), () -> {
+                assertThat(EventParser.readEvent(backend, 1000, BindingSets.defaults(), reports::add)).isNull();
+                assertThat(((KeyEvent) EventParser.readEvent(backend, 1000, BindingSets.defaults(), reports::add))
+                        .string()).isEqualTo("x");
+            });
+        } finally {
+            terminal.shutdownNow();
+        }
+        assertThat(reports).containsExactly("\033]508;t=action:node=3:do=click;\033\\");
+    }
+
+    @Test
+    @DisplayName("Alt+] is still a key when reports are passed on")
+    void altBracketIsAKey() throws IOException {
+        List<String> reports = new ArrayList<>();
+        KeyEvent key = (KeyEvent) EventParser.readEvent(new QueueBackend(27, ']'), 0, BindingSets.defaults(),
+                reports::add);
+
+        assertThat(key.string()).isEqualTo("]");
+        assertThat(key.hasAlt()).isTrue();
+        assertThat(reports).isEmpty();
     }
 
     private static final class QueueBackend extends TestBackend {

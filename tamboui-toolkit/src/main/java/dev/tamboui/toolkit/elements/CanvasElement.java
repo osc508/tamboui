@@ -12,6 +12,7 @@ import java.util.function.Consumer;
 import dev.tamboui.layout.Rect;
 import dev.tamboui.style.Color;
 import dev.tamboui.terminal.Frame;
+import dev.tamboui.toolkit.accessibility.AccessibleNode;
 import dev.tamboui.toolkit.element.RenderContext;
 import dev.tamboui.toolkit.element.Size;
 import dev.tamboui.toolkit.element.StyledElement;
@@ -22,6 +23,8 @@ import dev.tamboui.widgets.block.Title;
 import dev.tamboui.widgets.canvas.Canvas;
 import dev.tamboui.widgets.canvas.Context;
 import dev.tamboui.widgets.canvas.Marker;
+
+import io.github.osc508.Role;
 
 /**
  * A DSL wrapper for the Canvas widget.
@@ -274,5 +277,15 @@ public final class CanvasElement extends StyledElement<CanvasElement> {
         }
 
         frame.renderWidget(builder.build(), area);
+    }
+
+    @Override
+    public void describe(AccessibleNode node) {
+        // The drawing can't be read as text, but its title can
+        if (title != null) {
+            node.describe(Role.IMAGE).label(title);
+        } else {
+            node.hide();
+        }
     }
 }

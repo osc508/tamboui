@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.util.OptionalInt;
 import java.util.concurrent.locks.LockSupport;
+import java.util.function.Consumer;
 
 import dev.tamboui.terminal.Backend;
 import dev.tamboui.tui.bindings.BindingSets;
@@ -54,6 +55,25 @@ public final class EventParser {
      * @throws IOException  if an I/O error occurs
      */
     public static Event readEvent(Backend backend, int timeout, Bindings bindings) throws IOException {
+        return readEvent(backend, timeout, bindings, null);
+    }
+
+    /**
+     * Reads and parses the next event from the backend, and passes on what the terminal reports in between.
+     * <p>
+     * Reports are OSC sequences, mode reports (DECRPM) and device attributes. They are no key presses, so
+     * they are given to {@code reports} in place of being returned as events.
+     *
+     * @param backend  the terminal backend
+     * @param timeout  timeout in milliseconds for the initial read
+     * @param bindings the bindings for event semantic action matching
+     * @param reports  takes each report as a whole sequence, or null to handle reports as unknown keys
+     * @return the parsed event, or null if no event was available or the terminal sent a report
+     * @throws EOFException if terminal input ends
+     * @throws IOException  if an I/O error occurs
+     */
+    public static Event readEvent(Backend backend, int timeout, Bindings bindings, Consumer<String> reports)
+            throws IOException {
         int c = backend.read(timeout);
 
         if (c == -2) {
@@ -65,12 +85,13 @@ public final class EventParser {
             throw new EOFException("Terminal input closed");
         }
 
-        return parseInput(c, backend, bindings);
+        return parseInput(c, backend, bindings, reports);
     }
 
-    private static Event parseInput(int c, Backend backend, Bindings bindings) throws IOException {
+    private static Event parseInput(int c, Backend backend, Bindings bindings, Consumer<String> reports)
+            throws IOException {
         if (c == ESC) {
-            return parseEscapeSequence(backend, bindings);
+            return parseEscapeSequence(backend, bindings, reports);
         }
 
         // Control characters
@@ -127,7 +148,8 @@ public final class EventParser {
         return KeyEvent.ofKey(event.code(), modifiers, bindings);
     }
 
-    private static Event parseEscapeSequence(Backend backend, Bindings bindings) throws IOException {
+    private static Event parseEscapeSequence(Backend backend, Bindings bindings, Consumer<String> reports)
+            throws IOException {
         int next = backend.peek(PEEK_TIMEOUT);
 
         if (next == -2 || next == -1) {
@@ -144,7 +166,7 @@ public final class EventParser {
 
         if (next == '[') {
             backend.read(PEEK_TIMEOUT); // consume '['
-            return parseCSI(backend, bindings);
+            return parseCSI(backend, bindings, reports);
         }
 
         if (next == 'O') {
@@ -162,6 +184,14 @@ public final class EventParser {
 
         // Alt+key
         backend.read(PEEK_TIMEOUT); // consume the character
+        if (next == ']' && reports != null) {
+            // An OSC sequence starts with a number. Alt+] is not followed by anything that quickly.
+            int first = backend.peek(PEEK_TIMEOUT);
+            if (first >= '0' && first <= '9') {
+                reports.accept(readOsc(backend));
+                return null;
+            }
+        }
         if (next == 127) {
             // ESC DEL: Alt+Backspace on terminals that send Backspace as DEL (0x7F).
             return KeyEvent.ofKey(KeyCode.BACKSPACE, KeyModifiers.ALT, bindings);
@@ -173,7 +203,7 @@ public final class EventParser {
         return KeyEvent.ofKey(KeyCode.UNKNOWN, bindings);
     }
 
-    private static Event parseCSI(Backend backend, Bindings bindings) throws IOException {
+    private static Event parseCSI(Backend backend, Bindings bindings, Consumer<String> reports) throws IOException {
         int c = backend.read(PEEK_TIMEOUT);
         if (c == -2 || c == -1) {
             return KeyEvent.ofKey(KeyCode.UNKNOWN, bindings);
@@ -253,7 +283,39 @@ public final class EventParser {
             return KeyEvent.ofKey(KeyCode.UNKNOWN, bindings);
         }
 
+        if (reports != null && sb.charAt(0) == '?' && (terminator == 'c' || terminator == 'y')) {
+            reports.accept("\033[" + sb + (char) terminator);
+            return null;
+        }
+
         return parseCSIWithParams(sb.toString(), terminator, backend, bindings);
+    }
+
+    /**
+     * Reads the rest of an OSC sequence, up to and including its terminator (BEL or ESC \\), and returns
+     * the whole sequence. Like a paste, it has a terminator, so it is read until that arrives however slowly
+     * the terminal sends it.
+     */
+    private static String readOsc(Backend backend) throws IOException {
+        StringBuilder sb = new StringBuilder("\033]");
+        while (true) {
+            if (Thread.currentThread().isInterrupted()) {
+                throw new InterruptedIOException("Interrupted while reading an OSC sequence");
+            }
+            int c = backend.read(PEEK_TIMEOUT);
+            if (c == -1) {
+                throw new EOFException("Terminal input closed during an OSC sequence");
+            }
+            if (c == -2) {
+                // A backend may return early; avoid spinning until the next chunk arrives.
+                LockSupport.parkNanos(1_000_000L);
+                continue;
+            }
+            sb.appendCodePoint(c);
+            if (c == 7 || endsWith(sb, "\033\\")) {
+                return sb.toString();
+            }
+        }
     }
 
     private static Event parseCSIWithParams(String params, int terminator, Backend backend, Bindings bindings) throws IOException {

@@ -13,6 +13,7 @@ module dev.tamboui.toolkit {
     requires jdk.jfr;
 
     exports dev.tamboui.toolkit;
+    exports dev.tamboui.toolkit.accessibility;
     exports dev.tamboui.toolkit.app;
     exports dev.tamboui.toolkit.component;
     exports dev.tamboui.toolkit.element;

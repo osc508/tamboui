@@ -46,10 +46,12 @@ public final class InlineTuiConfig {
     private final Bindings bindings;
     private final ScheduledExecutorService scheduler;
     private final KeyboardProtocol keyboardProtocol;
+    private final boolean accessibility;
 
     private InlineTuiConfig(int height, Duration tickRate, Duration pollTimeout,
                             boolean clearOnClose, boolean bracketedPaste, Bindings bindings,
-                            ScheduledExecutorService scheduler, KeyboardProtocol keyboardProtocol) {
+                            ScheduledExecutorService scheduler, KeyboardProtocol keyboardProtocol,
+                            boolean accessibility) {
         this.height = height;
         this.tickRate = tickRate;
         this.pollTimeout = pollTimeout;
@@ -58,6 +60,7 @@ public final class InlineTuiConfig {
         this.bindings = bindings;
         this.scheduler = scheduler;
         this.keyboardProtocol = keyboardProtocol != null ? keyboardProtocol : KeyboardProtocol.AUTO;
+        this.accessibility = accessibility;
     }
 
     /**
@@ -83,7 +86,8 @@ public final class InlineTuiConfig {
                 false,
                 BindingSets.defaults(),
                 null,
-                KeyboardProtocol.AUTO
+                KeyboardProtocol.AUTO,
+                true
         );
     }
 
@@ -170,6 +174,15 @@ public final class InlineTuiConfig {
     }
 
     /**
+     * Returns whether the application is described to assistive technology.
+     *
+     * @return true if it is
+     */
+    public boolean accessibility() {
+        return accessibility;
+    }
+
+    /**
      * Returns the externally-managed scheduler, or null if the runner should create its own.
      * <p>
      * When an external scheduler is provided, the runner will NOT shut it down on close -
@@ -197,6 +210,7 @@ public final class InlineTuiConfig {
         b.bindings = bindings;
         b.scheduler = scheduler;
         b.keyboardProtocol = keyboardProtocol;
+        b.accessibility = accessibility;
         return b;
     }
 
@@ -219,6 +233,7 @@ public final class InlineTuiConfig {
         private Bindings bindings = BindingSets.defaults();
         private ScheduledExecutorService scheduler;
         private KeyboardProtocol keyboardProtocol = KeyboardProtocol.AUTO;
+        private boolean accessibility = true;
 
         private Builder(int height) {
             if (height <= 0) {
@@ -337,12 +352,26 @@ public final class InlineTuiConfig {
         }
 
         /**
+         * Sets whether the application is described to assistive technology, such as screen readers, in
+         * terminals that support it. It is by default.
+         *
+         * @param accessibility false to never ask the terminal for its support
+         * @return this builder
+         * @see Accessibility
+         */
+        public Builder accessibility(boolean accessibility) {
+            this.accessibility = accessibility;
+            return this;
+        }
+
+        /**
          * Builds the configuration.
          *
          * @return a new InlineTuiConfig
          */
         public InlineTuiConfig build() {
-            return new InlineTuiConfig(height, tickRate, pollTimeout, clearOnClose, bracketedPaste, bindings, scheduler, keyboardProtocol);
+            return new InlineTuiConfig(height, tickRate, pollTimeout, clearOnClose, bracketedPaste, bindings, scheduler,
+                    keyboardProtocol, accessibility);
         }
     }
 }

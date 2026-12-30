@@ -15,6 +15,7 @@ import dev.tamboui.terminal.Backend;
 import dev.tamboui.tui.bindings.Bindings;
 import dev.tamboui.tui.event.Event;
 import dev.tamboui.tui.event.EventParser;
+import dev.tamboui.tui.event.UiRunnable;
 
 /**
  * A dedicated thread for reading terminal input.
@@ -40,6 +41,7 @@ public final class TerminalInputReader implements Runnable {
     private final Bindings bindings;
     private final AtomicBoolean running;
     private final int pollTimeoutMs;
+    private final Accessibility accessibility;
     private volatile Thread thread;
 
     /**
@@ -54,11 +56,18 @@ public final class TerminalInputReader implements Runnable {
     public TerminalInputReader(Backend backend, BlockingQueue<Event> eventQueue,
                                Bindings bindings, AtomicBoolean running,
                                Duration pollTimeout) {
+        this(backend, eventQueue, bindings, running, pollTimeout, null);
+    }
+
+    TerminalInputReader(Backend backend, BlockingQueue<Event> eventQueue,
+                        Bindings bindings, AtomicBoolean running,
+                        Duration pollTimeout, Accessibility accessibility) {
         this.backend = backend;
         this.eventQueue = eventQueue;
         this.bindings = bindings;
         this.running = running;
         this.pollTimeoutMs = (int) pollTimeout.toMillis();
+        this.accessibility = accessibility;
     }
 
     /**
@@ -105,7 +114,8 @@ public final class TerminalInputReader implements Runnable {
 
         while (running.get()) {
             try {
-                Event event = EventParser.readEvent(backend, pollTimeoutMs, bindings);
+                Event event = EventParser.readEvent(backend, pollTimeoutMs, bindings,
+                        accessibility != null ? this::queueReport : null);
                 consecutiveErrors = 0;
                 if (event != null) {
                     eventQueue.offer(event);
@@ -125,5 +135,11 @@ public final class TerminalInputReader implements Runnable {
                 }
             }
         }
+    }
+
+    /** Has a report from the terminal handled on the render thread, like a key press. */
+    private void queueReport(String report) {
+        accessibility.offer(report);
+        eventQueue.offer(new UiRunnable(accessibility::receive));
     }
 }

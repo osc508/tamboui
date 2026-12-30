@@ -24,6 +24,7 @@ import dev.tamboui.style.Color;
 import dev.tamboui.style.Style;
 import dev.tamboui.style.StylePropertyResolver;
 import dev.tamboui.terminal.Frame;
+import dev.tamboui.toolkit.accessibility.AccessibleProperties;
 import dev.tamboui.toolkit.event.DragHandler;
 import dev.tamboui.toolkit.event.EventResult;
 import dev.tamboui.toolkit.event.KeyEventHandler;
@@ -39,6 +40,8 @@ import dev.tamboui.tui.event.KeyEvent;
 import dev.tamboui.tui.event.MouseEvent;
 import dev.tamboui.widgets.syntax.SyntaxTheme;
 import dev.tamboui.widgets.syntax.TokenType;
+
+import io.github.osc508.Role;
 
 /**
  * Abstract base for elements that support styling and event handling.
@@ -78,6 +81,8 @@ public abstract class StyledElement<T extends StyledElement<T>> implements Eleme
     protected boolean focusable;
     /** The last area this element was rendered in. */
     protected Rect lastRenderedArea;
+    private Role accessibleRole;
+    private AccessibleProperties accessibleProperties;
 
     /**
      * Returns this element cast to the concrete type for method chaining.
@@ -406,7 +411,8 @@ public abstract class StyledElement<T extends StyledElement<T>> implements Eleme
             if (isFocusable() && elementId == null) {
                 elementId = IdGenerator.newId(this);
             }
-            ctx.withElement(this, effectiveStyle, cssResolver, () -> renderContent(frame, area, context));
+            ctx.describing(this, frame, area, () ->
+                    ctx.withElement(this, effectiveStyle, cssResolver, () -> renderContent(frame, area, context)));
             ctx.registerElement(this, area);
         } else {
             // Fallback for non-default contexts (e.g., testing)
@@ -587,6 +593,82 @@ public abstract class StyledElement<T extends StyledElement<T>> implements Eleme
         return context.resolveStyle(this)
                 .map(r -> (StylePropertyResolver) r)
                 .orElse(StylePropertyResolver.empty());
+    }
+
+    // Accessibility
+
+    /**
+     * Says what this element is to assistive technology, such as screen readers.
+     * <p>
+     * Most elements describe themselves. This is for those that an application makes something else of, such
+     * as a text that works as a button:
+     *
+     * <pre>{@code
+     * text(" OK ").focusable().onKeyEvent(this::confirm).accessible(Role.BUTTON)
+     * }</pre>
+     * <p>
+     * Roles such as {@link Role#BUTTON} and {@link Role#OPTION} are named by the text in the element, and
+     * roles such as {@link Role#STATUS} have it as their value.
+     *
+     * @param role what the element is
+     * @return this element for chaining
+     */
+    public T accessible(Role role) {
+        this.accessibleRole = role;
+        return self();
+    }
+
+    /**
+     * Says what this element is to assistive technology, and sets its properties.
+     *
+     * <pre>{@code
+     * row(text(name), text(size)).accessible(Role.OPTION, option -> option
+     *     .label(name + ", " + size)
+     *     .selected(selected))
+     * }</pre>
+     *
+     * @param role what the element is
+     * @param properties sets properties such as its label
+     * @return this element for chaining
+     */
+    public T accessible(Role role, AccessibleProperties properties) {
+        this.accessibleRole = role;
+        this.accessibleProperties = properties;
+        return self();
+    }
+
+    /**
+     * Changes how this element is described to assistive technology, for example to give a name to a text
+     * input that has no title:
+     *
+     * <pre>{@code
+     * textInput(state).accessible(input -> input.label("Search"))
+     * }</pre>
+     *
+     * @param properties sets properties such as its label
+     * @return this element for chaining
+     */
+    public T accessible(AccessibleProperties properties) {
+        this.accessibleProperties = properties;
+        return self();
+    }
+
+    /**
+     * Returns the role set with {@link #accessible(Role)}.
+     *
+     * @return the role, or null if the element describes itself
+     */
+    public Role accessibleRole() {
+        return accessibleRole;
+    }
+
+    /**
+     * Returns what was set with {@link #accessible(AccessibleProperties)}.
+     *
+     * @return what sets the properties, or null
+     */
+    public AccessibleProperties accessibleProperties() {
+        return accessibleProperties;
     }
 
     // Layout constraint

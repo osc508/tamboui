@@ -85,6 +85,7 @@ public final class InlineTuiRunner implements AutoCloseable {
     private final AtomicBoolean tickQueued = new AtomicBoolean(false);
     private final AtomicReference<Size> lastSize;
     private final TerminalInputReader inputReader;
+    private final Accessibility accessibility;
 
     private InlineTuiRunner(Backend backend, InlineViewport viewport, InlineTuiConfig config,
                             boolean keyboardProtocolEnabled) {
@@ -127,7 +128,9 @@ public final class InlineTuiRunner implements AutoCloseable {
         }
 
         // Create and start the input reader thread
-        this.inputReader = new TerminalInputReader(backend, eventQueue, config.bindings(), running, config.pollTimeout());
+        this.accessibility = new Accessibility(backend, config.bindings(), config.accessibility());
+        this.inputReader = new TerminalInputReader(backend, eventQueue, config.bindings(), running,
+                config.pollTimeout(), accessibility);
         this.inputReader.start();
 
         // Register shutdown hook
@@ -243,7 +246,12 @@ public final class InlineTuiRunner implements AutoCloseable {
         try {
             RedrawCoalescer redrawCoalescer = new RedrawCoalescer();
             // Initial draw
-            viewport.draw(renderer::render);
+            drawFrame(renderer);
+            accessibility.start(() -> {
+                if (running.get()) {
+                    drawFrame(renderer);
+                }
+            });
 
             while (running.get()) {
                 Event event = pollEvent(config.pollTimeout());
@@ -257,14 +265,14 @@ public final class InlineTuiRunner implements AutoCloseable {
                     if (event instanceof ResizeEvent) {
                         handler.handle(event, this);
                         if (running.get()) {
-                            viewport.draw(renderer::render);
+                            drawFrame(renderer);
                         }
                         continue;
                     }
 
                     boolean shouldRedraw = handler.handle(event, this);
                     if (redrawCoalescer.shouldDraw(event, shouldRedraw, eventQueue) && running.get()) {
-                        viewport.draw(renderer::render);
+                        drawFrame(renderer);
                     }
                 }
             }
@@ -416,6 +424,15 @@ public final class InlineTuiRunner implements AutoCloseable {
     }
 
     /**
+     * Returns what describes the application to assistive technology.
+     *
+     * @return the accessibility support of this runner
+     */
+    public Accessibility accessibility() {
+        return accessibility;
+    }
+
+    /**
      * Sets the terminal window title.
      * <p>
      * The first call saves the current title on the terminal's title stack;
@@ -456,6 +473,11 @@ public final class InlineTuiRunner implements AutoCloseable {
      */
     public ScheduledExecutorService scheduler() {
         return scheduler;
+    }
+
+    private void drawFrame(Renderer renderer) {
+        viewport.draw(renderer::render);
+        accessibility.publish();
     }
 
     private static Size readCurrentSize(Backend backend) {
@@ -535,6 +557,8 @@ public final class InlineTuiRunner implements AutoCloseable {
         if (!cleanedUp.compareAndSet(false, true)) {
             return;
         }
+
+        accessibility.close(inputReader);
 
         try {
             viewport.release();

@@ -23,6 +23,7 @@ import dev.tamboui.toolkit.element.Element;
 import dev.tamboui.toolkit.element.RenderContext;
 import dev.tamboui.toolkit.element.Size;
 import dev.tamboui.toolkit.elements.DialogElement;
+import dev.tamboui.toolkit.elements.Row;
 import dev.tamboui.toolkit.elements.TextInputElement;
 import dev.tamboui.toolkit.event.EventResult;
 import dev.tamboui.tui.event.KeyEvent;
@@ -34,6 +35,8 @@ import dev.tamboui.widgets.syntax.SyntaxHighlighter;
 import dev.tamboui.widgets.syntax.SyntaxTheme;
 
 import static dev.tamboui.toolkit.Toolkit.*;
+
+import io.github.osc508.Role;
 
 /**
  * Main view implementing Element directly for proper event handling.
@@ -302,13 +305,25 @@ public class FileManagerView implements Element {
             int entryIndex = offset + i;
             DirectoryBrowserController.FileEntry entry = entries.get(entryIndex);
             boolean isSelected = entryIndex == cursor;
-            elements[i] = fileEntry(browser, entry, isSelected, active);
+            elements[i] = fileEntry(browser, entry, isSelected, active)
+                    .accessible(Role.OPTION, option -> option
+                            .label(describe(browser, entry))
+                            .selected(isSelected)
+                            .pos(entryIndex + 1)
+                            .size(entries.size()));
         }
 
-        return column(elements).fill();
+        return column(elements).fill().accessible(Role.LISTBOX);
     }
 
-    private Element fileEntry(DirectoryBrowserController browser, DirectoryBrowserController.FileEntry entry, boolean selected, boolean active) {
+    private static String describe(DirectoryBrowserController browser, DirectoryBrowserController.FileEntry entry) {
+        String kind = entry.name().equals("..") ? "parent directory"
+                : entry.isDirectory() ? "directory"
+                : formatSize(entry.size());
+        return entry.name() + ", " + kind + (browser.isMarked(entry.name()) ? ", marked" : "");
+    }
+
+    private Row fileEntry(DirectoryBrowserController browser, DirectoryBrowserController.FileEntry entry, boolean selected, boolean active) {
         String name = entry.name();
         boolean isMarked = browser.isMarked(name);
         String marker = isMarked ? "*" : " ";
